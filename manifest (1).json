@@ -1,0 +1,14 @@
+{
+  "background_color": "#f3f5fa",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "VPLS Visitor Management",
+  "orientation": "any",
+  "scope": "/vpls-visitor-management/",
+  "short_name": "VPLS Visitor",
+  "start_url": "/vpls-visitor-management/",
+  "theme_color": "#5836b4",
+  "description": "Visitor Management System - Vardhman Podar Learn School, Seoni",
+  "id": "vpls-visitor-management",
+  "lang": "en"
+}
