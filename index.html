@@ -95,10 +95,13 @@ function dateInput(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,
 function getReportRange(){const now=new Date(),mode=$("reportPeriod").value;let start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate(),23,59,59,999);if(mode==='week'){const day=(now.getDay()+6)%7;start.setDate(now.getDate()-day)}else if(mode==='month'){start=new Date(now.getFullYear(),now.getMonth(),1)}else if(mode==='custom'){if(!$('reportFrom').value||!$('reportTo').value)throw new Error('Please select both From and To dates.');start=new Date($('reportFrom').value+'T00:00:00');end=new Date($('reportTo').value+'T23:59:59.999');if(start>end)throw new Error('From date must be before To date.')}return {start,end}}
 function generateReport(){try{const {start,end}=getReportRange();reportRecords=records.filter(r=>{const d=asDate(r.inTime);return d&&d>=start&&d<=end});$('reportTotal').textContent=reportRecords.length;$('reportOut').textContent=reportRecords.filter(r=>r.outTime).length;$('reportInside').textContent=reportRecords.filter(r=>!r.outTime).length;$('reportHosts').textContent=new Set(reportRecords.map(r=>(r.meet||'').trim().toLowerCase()).filter(Boolean)).size;$('reportRows').innerHTML=reportRecords.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.mobile)}</td><td>${esc(r.meet)}</td><td>${esc(r.purpose)}</td><td>${esc(dateText(asDate(r.inTime)))}</td><td>${esc(dateText(asDate(r.outTime)))}</td></tr>`).join('');$('reportEmpty').style.display=reportRecords.length?'none':'block';$('reportStatus').textContent=`Report generated: ${start.toLocaleDateString()} to ${end.toLocaleDateString()}.`}catch(e){$('reportStatus').textContent=e.message}}
 $('runReportBtn').onclick=generateReport;$('reportPeriod').onchange=()=>{const custom=$('reportPeriod').value==='custom';$('reportFrom').style.display=custom?'block':'none';$('reportTo').style.display=custom?'block':'none'};$('reportFrom').style.display='none';$('reportTo').style.display='none';$('reportCsvBtn').onclick=()=>{if(!reportRecords.length){$('reportStatus').textContent='Generate a report with records before exporting.';return}const head=['Visitor Name','Mobile','Organization','Person to Meet','Department','Purpose','Remarks','In Time','Out Time'];const data=reportRecords.map(r=>[r.name,r.mobile,r.organization,r.meet,r.department,r.purpose,r.remarks,r.photo?"Yes":"No",dateText(asDate(r.inTime)),dateText(asDate(r.outTime))]);const csv=[head,...data].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='VPLS_Visitor_Report.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-</script></body></html>
-  // EXPORT EXCEL
+// EXPORT EXCEL
 $("excelBtn").onclick=()=>{
-  if(!window.XLSX){alert("Excel library not loaded");return;}
+  if(!window.XLSX){
+    alert("Excel library not loaded");
+    return;
+  }
+
   const data=records.map(r=>({
     "Visitor Name":r.name,
     "Mobile":r.mobile,
@@ -111,6 +114,7 @@ $("excelBtn").onclick=()=>{
     "Exit Time":dateText(asDate(r.outTime)),
     "Status":r.outTime?"Exited":"Inside"
   }));
+
   const ws=XLSX.utils.json_to_sheet(data);
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,"Visitors");
@@ -119,12 +123,18 @@ $("excelBtn").onclick=()=>{
 
 // EXPORT PDF
 $("pdfBtn").onclick=()=>{
-  if(!window.jspdf){alert("PDF library not loaded");return;}
+  if(!window.jspdf){
+    alert("PDF library not loaded");
+    return;
+  }
+
   const {jsPDF}=window.jspdf;
   const pdf=new jsPDF();
+
   pdf.setFontSize(16);
   pdf.text("VPLS Visitor Records",14,15);
   pdf.setFontSize(9);
+
   let y=25;
 
   records.forEach((r,i)=>{
@@ -134,14 +144,22 @@ $("pdfBtn").onclick=()=>{
       `Entry: ${dateText(asDate(r.inTime))}`,
       `Exit: ${dateText(asDate(r.outTime))}`
     ];
+
     lines.forEach(line=>{
       const wrapped=pdf.splitTextToSize(line,180);
-      if(y+wrapped.length*5>280){pdf.addPage();y=15;}
+
+      if(y+wrapped.length*5>280){
+        pdf.addPage();
+        y=15;
+      }
+
       pdf.text(wrapped,14,y);
       y+=wrapped.length*5;
     });
+
     y+=3;
   });
 
   pdf.save("VPLS_Visitor_Records.pdf");
 };
+  </script></body></html>
