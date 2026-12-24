@@ -29,9 +29,23 @@ main{max-width:1180px;margin:23px auto;padding:0 15px}.hidden{display:none!impor
 <div class="card"><div class="muted">Checked Out Today</div><div id="checked" class="metric">0</div></div>
 <div class="card"><div class="muted">Total Visitors</div><div id="all" class="metric">0</div></div>
 </div>
-<div class="layout">
-<section class="panel"><h3>New Visitor Registration</h3>
-<form id="visitorForm"><div class="formgrid">
+<section class="cards" style="margin-bottom:15px">
+  <div class="card">
+    <div class="muted">Today's Visitors</div>
+    <div id="todayVisitors" class="metric">0</div>
+  </div>
+  <div class="card">
+    <div class="muted">Currently Inside</div>
+    <div id="currentlyInside" class="metric">0</div>
+  </div>
+  <div class="card">
+    <div class="muted">Total Visitors</div>
+    <div id="totalVisitors" class="metric">0</div>
+  </div>
+</section>
+  <div class="layout">
+<form<section class="panel"><h3>New Visitor Registration</h3>
+ id="visitorForm"><div class="formgrid">
 <div class="field"><label>Visitor Name *</label><input id="visitorName" required></div>
 <div class="field"><label>Mobile Number *</label><input id="mobile" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10"></div>
 <div class="field"><label>Coming From / Organization</label><input id="organization"></div>
@@ -79,7 +93,19 @@ $("logoutBtn").onclick=()=>signOut(auth);
 onAuthStateChanged(auth,async user=>{if(user){$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("headerUser").textContent=user.email||"Admin";await loadRecords()}else{$("appPanel").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("headerUser").textContent=""}});
 function friendly(e){if(e.code==="auth/invalid-credential")return"Email or password is incorrect.";if(e.code==="auth/too-many-requests")return"Too many attempts. Try again later.";return e.message||"Please try again."}
 async function loadRecords(){ $("dataStatus").textContent="Loading records…";try{const q=query(collection(db,"visitors"),orderBy("inTime","desc"));const snap=await getDocs(q);records=snap.docs.map(d=>({id:d.id,...d.data()}));render();$("dataStatus").textContent="Connected to Firebase · "+records.length+" record(s) loaded."}catch(e){$("dataStatus").textContent="Could not load records: "+e.message+" (Check Firestore Rules.)"}}
-$("refreshBtn").onclick=loadRecords;
+const today=new Date();
+
+const todayCount=records.filter(r=>{
+  const d=r.inTime?.toDate?r.inTime.toDate():new Date(r.inTime);
+  return d.toDateString()===today.toDateString();
+}).length;
+
+const insideCount=records.filter(r=>!r.outTime).length;
+
+$("todayVisitors").textContent=todayCount;
+$("currentlyInside").textContent=insideCount;
+$("totalVisitors").textContent=records.length;
+    $("refreshBtn").onclick=loadRecords;
 $("visitorForm").addEventListener("submit",async e=>{
 e.preventDefault();
 $("formStatus").textContent="Saving to Firebase…";
