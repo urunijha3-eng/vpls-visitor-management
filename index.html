@@ -84,7 +84,8 @@ main{max-width:1180px;margin:23px auto;padding:0 15px}.hidden{display:none!impor
 <button class="secondary" id="excelBtn">Export Excel</button>
 <button class="secondary" id="pdfBtn">Export PDF</button></div><div class="tablewrap"><table><thead><tr><th>Visitor / Photo</th><th>Meeting</th><th>In Time</th><th>Status / Action</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="muted" style="text-align:center;padding:20px">No records loaded.</div></div><div id="dataStatus" class="status"></div></section>
 </div>
-<section class="panel" style="margin-top:15px"><h3>Visitor Reports</h3><p class="muted">View visitor activity by day, week, month, or a custom date range.</p><div class="toolbar"><select id="reportPeriod" style="max-width:170px"><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="custom">Custom Date Range</option></select><input id="reportFrom" type="date" aria-label="From date" style="max-width:180px"><input id="reportTo" type="date" aria-label="To date" style="max-width:180px"><button id="runReportBtn">Generate Report</button><button id="reportCsvBtn" class="secondary">Export Report CSV</button></div><div class="cards" style="margin-top:12px"><div class="card"><div class="muted">Visitors in Period</div><div id="reportTotal" class="metric">0</div></div><div class="card"><div class="muted">Checked Out</div><div id="reportOut" class="metric">0</div></div><div class="card"><div class="muted">Still Inside</div><div id="reportInside" class="metric">0</div></div><div class="card"><div class="muted">Unique Hosts</div><div id="reportHosts" class="metric">0</div></div></div><div class="tablewrap"><table><thead><tr><th>Visitor</th><th>Mobile</th><th>Person to Meet</th><th>Purpose</th><th>In Time</th><th>Out Time</th></tr></thead><tbody id="reportRows"></tbody></table><div id="reportEmpty" class="muted" style="padding:14px;text-align:center">Generate a report to view records.</div></div><div id="reportStatus" class="status"></div></section>
+<section class="panel" style="margin-top:15px"><h3>Visitor Reports</h3><p class="muted">View visitor activity by day, week, month, or a custom date range.</p><div class="toolbar"><select id="reportPeriod" style="max-width:170px"><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="custom">Custom Date Range</option></select><input id="reportFrom" type="date" aria-label="From date" style="max-width:180px"><input id="reportTo" type="date" aria-label="To date" style="max-width:180px"><button id="runReportBtn">Generate Report</button><button id="reportCsvBtn" class="secondary">Export Report CSV</button><button id="reportExcelBtn" class="secondary">Export Report Excel</button>
+<button id="reportPdfBtn" class="secondary">Export Report PDF</button></div><div class="cards" style="margin-top:12px"><div class="card"><div class="muted">Visitors in Period</div><div id="reportTotal" class="metric">0</div></div><div class="card"><div class="muted">Checked Out</div><div id="reportOut" class="metric">0</div></div><div class="card"><div class="muted">Still Inside</div><div id="reportInside" class="metric">0</div></div><div class="card"><div class="muted">Unique Hosts</div><div id="reportHosts" class="metric">0</div></div></div><div class="tablewrap"><table><thead><tr><th>Visitor</th><th>Mobile</th><th>Person to Meet</th><th>Purpose</th><th>In Time</th><th>Out Time</th></tr></thead><tbody id="reportRows"></tbody></table><div id="reportEmpty" class="muted" style="padding:14px;text-align:center">Generate a report to view records.</div></div><div id="reportStatus" class="status"></div></section>
 </section>
 </main>
 <div id="passOverlay" class="hidden" style="position:fixed;inset:0;background:#10182899;z-index:99;padding:18px;display:grid;place-items:center"><section class="panel" style="width:min(100%,520px);max-height:90vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">VPLS VISITOR PASS</h2><button type="button" id="closePassBtn" class="secondary">Close</button></div><div id="passCard" style="border:2px solid #5836b4;border-radius:12px;padding:18px;margin-top:14px"><div style="text-align:center;color:#5836b4;font-weight:800;font-size:20px">VARDHMAN PODAR LEARN SCHOOL</div><div style="text-align:center;font-size:12px;margin-bottom:16px">Seoni, Madhya Pradesh · VISITOR PASS</div><div id="passDetails" style="line-height:2;font-size:14px;overflow-wrap:anywhere"></div><div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin:14px 0 4px"><div id="passQr" style="background:white;padding:8px;min-height:10px"></div><small style="color:#68738a">Scan to view visitor pass details</small></div><div style="text-align:center;border-top:1px solid #ddd;margin-top:14px;padding-top:10px;font-size:11px">Please return this pass at the reception.</div></div><div class="actions"><button type="button" id="printPassBtn">Print / Save as PDF</button></div></section></div>
@@ -99,6 +100,7 @@ import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, query, order
 const firebaseConfig={apiKey:"AIzaSyDg4EvZskTyFDMe1oMQWOvBSTYH3e-T_t8",authDomain:"vpls-visitor-management.firebaseapp.com",projectId:"vpls-visitor-management",storageBucket:"vpls-visitor-management.firebasestorage.app",messagingSenderId:"903287064621",appId:"1:903287064621:web:5d85ffad9755f75737d0a4",measurementId:"G-37FZXSR6K9"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 let records=[];
+let reportRecords=[];  
 let visitorPhotoData="";
 const $=id=>document.getElementById(id);
 const dateText=d=>d?new Date(d).toLocaleString():"—";
@@ -362,6 +364,83 @@ $("pdfBtn").onclick=()=>{
     y+=3;
   });
 
-  pdf.save("VPLS_Visitor_Records.pdf");
+    pdf.save("VPLS_Visitor_Records.pdf");
 };
+
+// REPORT EXCEL EXPORT
+$("reportExcelBtn").onclick=()=>{
+  if(!reportRecords.length){
+    $("reportStatus").textContent="Please generate a report first.";
+    return;
+  }
+
+  const data=reportRecords.map(r=>({
+    "Visitor Name":r.name,
+    "Mobile":r.mobile,
+    "Organization":r.organization,
+    "Person to Meet":r.meet,
+    "Department":r.department,
+    "Purpose":r.purpose,
+    "Remarks":r.remarks,
+    "Entry Time":dateText(asDate(r.inTime)),
+    "Exit Time":dateText(asDate(r.outTime)),
+    "Status":r.outTime?"Checked Out":"Inside"
+  }));
+
+  const ws=XLSX.utils.json_to_sheet(data);
+  const wb=XLSX.utils.book_new();
+
+  XLSX.utils.book_append_sheet(wb,ws,"Visitor Report");
+
+  XLSX.writeFile(wb,"VPLS_Visitor_Report.xlsx");
+};
+
+
+// REPORT PDF EXPORT
+$("reportPdfBtn").onclick=()=>{
+  if(!reportRecords.length){
+    $("reportStatus").textContent="Please generate a report first.";
+    return;
+  }
+
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:"landscape"});
+
+  pdf.setFontSize(16);
+  pdf.text("VPLS Visitor Report",14,15);
+
+  pdf.setFontSize(9);
+  pdf.text("Generated: "+new Date().toLocaleString(),14,22);
+
+  let y=32;
+
+  reportRecords.forEach((r,i)=>{
+    const lines=[
+      `${i+1}. Visitor: ${r.name||""}`,
+      `Mobile: ${r.mobile||""} | Organization: ${r.organization||""}`,
+      `Person to Meet: ${r.meet||""} | Department: ${r.department||""}`,
+      `Purpose: ${r.purpose||""}`,
+      `Entry: ${dateText(asDate(r.inTime))}`,
+      `Exit: ${dateText(asDate(r.outTime))}`,
+      `Status: ${r.outTime?"Checked Out":"Inside"}`
+    ];
+
+    lines.forEach(line=>{
+      const wrapped=pdf.splitTextToSize(line,265);
+
+      if(y+wrapped.length*5>190){
+        pdf.addPage();
+        y=15;
+      }
+
+      pdf.text(wrapped,14,y);
+      y+=wrapped.length*5;
+    });
+
+    y+=4;
+  });
+
+  pdf.save("VPLS_Visitor_Report.pdf");
+};
+    
   </script></body></html>
