@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.vpls.visitormanagement",
+      "sha256_cert_fingerprints": [
+        "41:F4:79:61:A3:2B:5A:04:9B:39:70:8E:12:D0:DF:D3:38:79:97:9B:C7:C1:52:48:6A:4B:30:29:87:80:09:A7"
+      ]
+    }
+  }
+]
