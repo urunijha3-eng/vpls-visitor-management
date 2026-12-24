@@ -92,20 +92,38 @@ $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginSt
 $("logoutBtn").onclick=()=>signOut(auth);
 onAuthStateChanged(auth,async user=>{if(user){$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("headerUser").textContent=user.email||"Admin";await loadRecords()}else{$("appPanel").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("headerUser").textContent=""}});
 function friendly(e){if(e.code==="auth/invalid-credential")return"Email or password is incorrect.";if(e.code==="auth/too-many-requests")return"Too many attempts. Try again later.";return e.message||"Please try again."}
-async function loadRecords(){ $("dataStatus").textContent="Loading records…";try{const q=query(collection(db,"visitors"),orderBy("inTime","desc"));const snap=await getDocs(q);records=snap.docs.map(d=>({id:d.id,...d.data()}));render();$("dataStatus").textContent="Connected to Firebase · "+records.length+" record(s) loaded."}catch(e){$("dataStatus").textContent="Could not load records: "+e.message+" (Check Firestore Rules.)"}}
-const today=new Date();
+async function loadRecords(){
+  $("dataStatus").textContent="Loading records…";
 
-const todayCount=records.filter(r=>{
-  const d=r.inTime?.toDate?r.inTime.toDate():new Date(r.inTime);
-  return d.toDateString()===today.toDateString();
-}).length;
+  try{
+    const q=query(collection(db,"visitors"),orderBy("inTime","desc"));
+    const snap=await getDocs(q);
 
-const insideCount=records.filter(r=>!r.outTime).length;
+    records=snap.docs.map(d=>({id:d.id,...d.data()}));
 
-$("todayVisitors").textContent=todayCount;
-$("currentlyInside").textContent=insideCount;
-$("totalVisitors").textContent=records.length;
-    $("refreshBtn").onclick=loadRecords;
+    const today=new Date();
+
+    const todayCount=records.filter(r=>{
+      const d=r.inTime?.toDate?r.inTime.toDate():new Date(r.inTime);
+      return d.toDateString()===today.toDateString();
+    }).length;
+
+    const insideCount=records.filter(r=>!r.outTime).length;
+
+    $("todayVisitors").textContent=todayCount;
+    $("currentlyInside").textContent=insideCount;
+    $("totalVisitors").textContent=records.length;
+
+    render();
+
+    $("dataStatus").textContent="Connected to Firebase · "+records.length+" record(s) loaded.";
+
+  }catch(e){
+    $("dataStatus").textContent="Could not load records: "+e.message+" (Check Firestore Rules.)";
+  }
+}
+
+$("refreshBtn").onclick=loadRecords;
 $("visitorForm").addEventListener("submit",async e=>{
 e.preventDefault();
 $("formStatus").textContent="Saving to Firebase…";
@@ -174,9 +192,60 @@ $("formStatus").textContent="Save failed: "+err.message+" (Check Firestore Rules
 async function checkout(id){try{await updateDoc(doc(db,"visitors",id),{outTime:serverTimestamp()});await loadRecords()}catch(e){$("dataStatus").textContent="Check-out failed: "+e.message}}
 function showPass(r){const d=r.inTime?.toDate?r.inTime.toDate():r.inTime;const entry=dateText(d);$("passDetails").innerHTML=`<b>Visitor ID:</b> ${esc(r.visitorCode||r.id)}<br>${r.photo?`<img src="${r.photo}" alt="Visitor photo" style="display:block;width:110px;height:110px;object-fit:cover;border-radius:10px;margin:10px auto">`:""}<b>Name:</b> ${esc(r.name)}<br><b>Mobile:</b> ${esc(r.mobile)}<br><b>Coming From:</b> ${esc(r.organization||"—")}<br><b>Person to Meet:</b> ${esc(r.meet)}<br><b>Department:</b> ${esc(r.department)}<br><b>Purpose:</b> ${esc(r.purpose)}<br><b>Entry:</b> ${esc(entry)}`;const qr=$("passQr");qr.innerHTML="";const qrText=`VPLS VISITOR PASS\nVisitor ID: ${r.visitorCode||r.id}\nName: ${r.name}\nMobile: ${r.mobile}\nComing From: ${r.organization||"—"}\nPerson to Meet: ${r.meet}\nDepartment: ${r.department}\nPurpose: ${r.purpose}\nEntry: ${entry}`;if(window.QRCode){new QRCode(qr,{text:qrText,width:150,height:150,correctLevel:QRCode.CorrectLevel.M});}else{qr.textContent="QR library could not load. Check internet connection.";}$("passOverlay").classList.remove("hidden")}
 $("closePassBtn").onclick=()=>$("passOverlay").classList.add("hidden");$("printPassBtn").onclick=()=>{const content=$("passCard").outerHTML;const w=window.open("","_blank");if(!w){alert("Please allow pop-ups to print the pass.");return}w.document.write(`<html><head><title>VPLS Visitor Pass</title><style>body{font-family:Arial;padding:25px}#passCard{max-width:520px;margin:auto}#passQr{display:flex;justify-content:center}#passQr img{display:block}</style></head><body>${content}</body></html>`);w.document.close();w.focus();w.print()};
-function render(){const today=records.filter(r=>r.inTime?.toDate&&r.inTime.toDate().toDateString()===isoToday());$("total").textContent=today.length;$("inside").textContent=today.filter(r=>!r.outTime).length;$("checked").textContent=today.filter(r=>r.outTime).length;$("all").textContent=records.length;const q=$("search").value.toLowerCase();const list=records.filter(r=>[r.name,r.mobile,r.meet,r.purpose].join(" ").toLowerCase().includes(q));$("rows").innerHTML=list.map(r=>`<tr><td>${r.photo?`<img src="${r.photo}" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:7px">`:""}<b>${esc(r.name)}</b><br><span class="muted">${esc(r.mobile)}</span></td><td>${esc(r.meet)}</td><td>${dateText(r.inTime?.toDate?r.inTime.toDate():null)}</td><td>${r.outTime?'<span class="pill out">Checked out</span><br>'+dateText(r.outTime.toDate?r.outTime.toDate():null):'<span class="pill inside">Inside</span><br><button style="margin-top:5px;padding:7px 9px;font-size:11px" data-pass="'+r.id+'">View Pass</button><br><button style="margin-top:5px;padding:7px 9px;font-size:11px" data-out="'+r.id+'">Check Out</button>'}</td></tr>`).join("");$("empty").style.display=list.length?"none":"block";document.querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>checkout(b.dataset.out));document.querySelectorAll("[data-pass]").forEach(b=>b.onclick=()=>{const r=records.find(x=>x.id===b.dataset.pass);if(r)showPass(r)})}
+function render(){
+const today=records.filter(r=>r.inTime?.toDate&&r.inTime.toDate().toDateString()===isoToday());
+$("total").textContent=today.length;
+$("inside").textContent=today.filter(r=>!r.outTime).length;
+$("checked").textContent=today.filter(r=>r.outTime).length;
+$("all").textContent=records.length;
+
+const q=$("search").value.toLowerCase();
+const dateValue=$("visitorDateFilter")?.value||"";
+
+const list=records.filter(r=>{
+const text=[r.name,r.mobile,r.meet,r.purpose].join(" ").toLowerCase().includes(q);
+if(!text)return false;
+if(!dateValue)return true;
+const d=r.inTime?.toDate?r.inTime.toDate():new Date(r.inTime);
+const localDate=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+return localDate===dateValue;
+});
+
+$("rows").innerHTML=list.map(r=>`<tr><td>${r.photo?`<img src="${r.photo}" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:7px">`:""}<b>${esc(r.name)}</b><br><span class="muted">${esc(r.mobile)}</span></td><td>${esc(r.meet)}</td><td>${dateText(r.inTime?.toDate?r.inTime.toDate():null)}</td><td>${r.outTime?'<span class="pill out">Checked out</span><br>'+dateText(r.outTime.toDate?r.outTime.toDate():null):'<span class="pill inside">Inside</span><br><button style="margin-top:5px;padding:7px 9px;font-size:11px" data-pass="'+r.id+'">View Pass</button><br><button style="margin-top:5px;padding:7px 9px;font-size:11px" data-out="'+r.id+'">Check Out</button>'}</td></tr>`).join("");
+
+$("empty").style.display=list.length?"none":"block";
+
+document.querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>checkout(b.dataset.out));
+
+document.querySelectorAll("[data-pass]").forEach(b=>b.onclick=()=>{
+const r=records.find(x=>x.id===b.dataset.pass);
+if(r)showPass(r);
+});
+}
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("search").addEventListener("input",render);
+const searchBox=$("search");
+
+const dateFilter=document.createElement("input");
+dateFilter.type="date";
+dateFilter.id="visitorDateFilter";
+dateFilter.style.margin="8px";
+dateFilter.style.padding="10px";
+
+const clearDate=document.createElement("button");
+clearDate.type="button";
+clearDate.className="secondary";
+clearDate.textContent="Clear Date";
+
+searchBox.parentElement.insertBefore(dateFilter,searchBox.nextSibling);
+searchBox.parentElement.insertBefore(clearDate,dateFilter.nextSibling);
+
+dateFilter.addEventListener("change",render);
+
+clearDate.onclick=()=>{
+dateFilter.value="";
+render();
+};    
 $("csvBtn").onclick=()=>{const head=["Visitor Name","Mobile","Organization","Person to Meet","Department","Purpose","Remarks","Photo Added","In Time","Out Time"];const data=records.map(r=>[r.name,r.mobile,r.organization,r.meet,r.department,r.purpose,r.remarks,r.photo?"Yes":"No",dateText(r.inTime?.toDate?r.inTime.toDate():null),dateText(r.outTime?.toDate?r.outTime.toDate():null)]);const csv=[head,...data].map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="VPLS_Visitor_Records.csv";a.click();URL.revokeObjectURL(a.href)};
 
 let reportRecords=[];
