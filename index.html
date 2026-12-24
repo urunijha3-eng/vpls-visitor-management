@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VPLS Visitor Management</title>
+<style>
+:root{--brand:#5836b4;--ink:#182230;--muted:#667085;--line:#e4e7ec;--bg:#f5f6fa;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px Arial,sans-serif}
+header{background:var(--brand);color:#fff;padding:18px 20px}header h1{margin:0;font-size:21px}header p{margin:5px 0 0;opacity:.9}
+main{max-width:1200px;margin:22px auto;padding:0 14px}.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #1018280a}
+h2,h3{margin:0 0 14px}h2{font-size:21px}h3{font-size:18px}.muted{color:var(--muted)}.hidden{display:none!important}
+.login{max-width:430px;margin:45px auto}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.field label{font-weight:600;font-size:14px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;background:#fff;min-width:0}
+textarea{min-height:75px;resize:vertical}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.full{grid-column:1/-1}
+button{border:0;border-radius:8px;background:var(--brand);color:#fff;padding:10px 14px;font-weight:700;cursor:pointer}
+button.secondary{background:#eef0f5;color:#344054}button.danger{background:#b42318}button:disabled{opacity:.55;cursor:not-allowed}
+.actions,.toolbar,.top{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.top{justify-content:space-between}.toolbar{margin:12px 0}.toolbar input{flex:1;min-width:170px}.status{margin-top:10px;color:#475467;overflow-wrap:anywhere}.notice{background:#f9f5ff;border:1px solid #e9d7fe;padding:11px;border-radius:9px;margin-top:12px;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px}.metric{font-size:27px;font-weight:800;margin-top:7px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}th{background:#f9fafb;color:#475467}
+.photo{width:42px;height:42px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:7px}.small{font-size:12px;color:var(--muted)}
+#passOverlay{position:fixed;inset:0;background:#101828aa;z-index:10;padding:16px;display:grid;place-items:center}.passbox{width:min(100%,480px);max-height:90vh;overflow:auto}.passcard{border:2px solid var(--brand);border-radius:12px;padding:18px;margin-top:12px}.passhead{text-align:center;color:var(--brand);font-weight:800;font-size:19px}.passdetails{line-height:1.9;margin-top:12px;overflow-wrap:anywhere}
+footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.full{grid-column:auto}.top{align-items:flex-start}.panel{padding:14px}}
+@media print{body *{visibility:hidden}#passCard,#passCard *{visibility:visible}#passCard{position:absolute;left:0;top:0;width:100%}}
+</style>
+</head>
+<body>
+<header><h1>VARDHMAN PODAR LEARN SCHOOL</h1><p>Visitor Management System · Seoni, Madhya Pradesh</p></header>
+<main>
+<section id="loginPanel" class="panel login">
+<h2>Admin Login</h2><p class="muted">Sign in with your authorized administrator account.</p>
+<form id="loginForm">
+<div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
+<div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+<button type="submit" style="width:100%">Login</button><div id="loginStatus" class="status" role="status"></div>
+</form><div class="notice">Only authorized school administrators should use this system. Never share your password.</div>
+</section>
+
+<section id="appPanel" class="hidden">
+<div class="panel top"><div><h2>Dashboard</h2><div id="today" class="muted"></div><div id="headerUser" class="small"></div></div><div class="actions"><button class="secondary" id="refreshBtn">Refresh</button><button class="danger" id="logoutBtn">Logout</button></div></div>
+
+<div class="cards">
+<div class="card"><div class="muted">Today's Visitors</div><div id="todayVisitors" class="metric">0</div></div>
+<div class="card"><div class="muted">Currently Inside</div><div id="currentlyInside" class="metric">0</div></div>
+<div class="card"><div class="muted">Checked Out Today</div><div id="checkedOutToday" class="metric">0</div></div>
+<div class="card"><div class="muted">Total Visitors</div><div id="totalVisitors" class="metric">0</div></div>
+</div>
+<div class="cards">
+<div class="card"><div class="muted">This Month Visitors</div><div id="monthVisitors" class="metric">0</div></div>
+<div class="card"><div class="muted">This Month Check-outs</div><div id="monthCheckedOut" class="metric">0</div></div>
+<div class="card"><div class="muted">Currently Inside (This Month)</div><div id="monthInside" class="metric">0</div></div>
+<div class="card"><div class="muted">Last Month Visitors</div><div id="lastMonthVisitors" class="metric">0</div></div>
+</div>
+
+<section class="panel">
+<h3>New Visitor Entry</h3>
+<form id="visitorForm">
+<div class="grid">
+<div class="field"><label for="visitorName">Visitor Name *</label><input id="visitorName" required maxlength="100"></div>
+<div class="field"><label for="mobile">Mobile Number *</label><input id="mobile" inputmode="tel" maxlength="20" required></div>
+<div class="field"><label for="organization">Organization</label><input id="organization" maxlength="120"></div>
+<div class="field"><label for="meet">Person to Meet *</label><input id="meet" required maxlength="100"></div>
+<div class="field"><label for="department">Department</label><select id="department"><option value="">Select department</option><option>Principal</option><option>Administration</option><option>Accounts</option><option>Admission</option><option>Academic</option><option>Transport</option><option>Other</option></select></div>
+<div class="field"><label for="purpose">Purpose *</label><select id="purpose" required><option value="">Select purpose</option><option>Meeting</option><option>Admission Enquiry</option><option>Fee Related</option><option>Delivery</option><option>Official Work</option><option>Parent Visit</option><option>Other</option></select></div>
+<div class="field full"><label for="remarks">Remarks</label><textarea id="remarks" maxlength="500"></textarea></div>
+<div class="field full"><label for="visitorPhoto">Visitor Photo (Optional)</label><input type="file" id="visitorPhoto" accept="image/*" capture="environment"><img id="photoPreview" alt="Photo preview" class="hidden" style="width:110px;height:110px;object-fit:cover;border-radius:10px;margin-top:8px"></div>
+</div>
+<div class="actions"><button type="submit" id="saveVisitorBtn">Save Visitor & Check In</button><button type="reset" class="secondary">Clear</button></div>
+<div id="formStatus" class="status"></div>
+</form>
+<div class="notice">Take a visitor photo only with their permission. Visitor data is stored in the school's Firebase database.</div>
+</section>
+
+<section class="panel">
+<h3>Visitor Records</h3>
+<div class="toolbar"><input id="search" placeholder="Search name, mobile, organization or host…"><input id="visitorDateFilter" type="date" aria-label="Filter by date"><button id="clearVisitorDate" class="secondary">Clear Date</button><button id="csvBtn" class="secondary">Export CSV</button><button id="excelBtn" class="secondary">Export Excel</button><button id="pdfBtn" class="secondary">Export PDF</button></div>
+<div class="tablewrap"><table><thead><tr><th>Visitor / Photo</th><th>Mobile</th><th>Person to Meet</th><th>Purpose</th><th>In Time</th><th>Out Time / Action</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="muted" style="text-align:center;padding:20px">No records loaded.</div></div>
+<div id="dataStatus" class="status"></div>
+</section>
+
+<section class="panel">
+<h3>Visitor Reports</h3><p class="muted">View visitor activity by day, week, month, or custom date range.</p>
+<div class="toolbar"><select id="reportPeriod" style="max-width:180px"><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="custom">Custom Date Range</option></select><input id="reportFrom" type="date" style="max-width:180px"><input id="reportTo" type="date" style="max-width:180px"><button id="runReportBtn">Generate Report</button><button id="reportCsvBtn" class="secondary">Export Report CSV</button></div>
+<div class="cards"><div class="card"><div class="muted">Visitors in Period</div><div id="reportTotal" class="metric">0</div></div><div class="card"><div class="muted">Checked Out</div><div id="reportOut" class="metric">0</div></div><div class="card"><div class="muted">Still Inside</div><div id="reportInside" class="metric">0</div></div><div class="card"><div class="muted">Unique Hosts</div><div id="reportHosts" class="metric">0</div></div></div>
+<div class="tablewrap"><table><thead><tr><th>Visitor</th><th>Mobile</th><th>Organization</th><th>Person to Meet</th><th>Purpose</th><th>In Time</th><th>Out Time</th></tr></thead><tbody id="reportRows"></tbody></table><div id="reportEmpty" class="muted" style="padding:14px;text-align:center">Generate a report to view records.</div></div><div id="reportStatus" class="status"></div>
+</section>
+</section>
+</main>
+<div id="passOverlay" class="hidden"><section class="panel passbox"><div class="top"><h2 style="margin:0">VPLS VISITOR PASS</h2><button type="button" id="closePassBtn" class="secondary">Close</button></div><div id="passCard" class="passcard"><div class="passhead">VARDHMAN PODAR LEARN SCHOOL</div><div class="small" style="text-align:center">Seoni, Madhya Pradesh · VISITOR PASS</div><div id="passDetails" class="passdetails"></div><div id="passQr" style="display:flex;justify-content:center;margin:14px"></div><div class="small" style="text-align:center">Please return this pass at the reception.</div></div><div class="actions" style="margin-top:12px"><button id="printPassBtn">Print / Save as PDF</button></div></section></div>
+<footer>VPLS Visitor Management · Authorized school use only</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, query, orderBy, serverTimestamp, runTransaction, setDoc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDg4EvZskTyFDMe1oMQWOvBSTYH3e-T_t8",
+  authDomain: "vpls-visitor-management.firebaseapp.com",
+  projectId: "vpls-visitor-management",
+  storageBucket: "vpls-visitor-management.firebasestorage.app",
+  messagingSenderId: "903287064621",
+  appId: "1:903287064621:web:5d85ffad9755f75737d0a4",
+  measurementId: "G-37FZXSR6K9"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+let records = [];
+let reportRecords = [];
+let visitorPhotoData = "";
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function asDate(value) {
+  if (!value) return null;
+  if (typeof value.toDate === "function") return value.toDate();
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+function dateText(value) {
+  const d = asDate(value);
+  return d ? d.toLocaleString() : "—";
+}
+function sameDay(a,b) {
+  return a && b && a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+}
+function friendly(err) {
+  if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") return "Email or password is incorrect.";
+  if (err.code === "auth/too-many-requests") return "Too many attempts. Try again later.";
+  if (err.code === "auth/unauthorized-domain") return "This website domain is not authorized in Firebase Authentication.";
+  return err.message || "Please try again.";
+}
+
+$("today").textContent = new Date().toLocaleDateString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
+
+$("visitorPhoto").addEventListener("change", function() {
+  const file = this.files && this.files[0];
+  if (!file) { visitorPhotoData=""; $("photoPreview").classList.add("hidden"); return; }
+  if (!file.type.startsWith("image/")) { this.value=""; alert("Please choose an image file."); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max=640, scale=Math.min(max/img.width,max/img.height,1);
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.round(img.width*scale); canvas.height=Math.round(img.height*scale);
+      canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+      visitorPhotoData=canvas.toDataURL("image/jpeg",0.55);
+      if (visitorPhotoData.length>650000) { alert("Photo is too large. Please take a smaller photo."); visitorPhotoData=""; $("visitorPhoto").value=""; $("photoPreview").classList.add("hidden"); return; }
+      $("photoPreview").src=visitorPhotoData; $("photoPreview").classList.remove("hidden");
+    };
+    img.onerror=()=>alert("Could not read this image.");
+    img.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("loginStatus").textContent = "Signing in…";
+  try {
+    await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);
+    $("password").value="";
+    $("loginStatus").textContent="";
+  } catch(err) {
+    $("loginStatus").textContent="Login failed: "+friendly(err);
+  }
+});
+$("logoutBtn").addEventListener("click", async () => {
+  try { await signOut(auth); } catch(err) { alert("Logout error: "+err.message); }
+});
+
+onAuthStateChanged(auth, async user => {
+  if (user) {
+    $("loginPanel").classList.add("hidden");
+    $("appPanel").classList.remove("hidden");
+    $("headerUser").textContent=user.email || "Admin";
+    await loadRecords();
+  } else {
+    $("appPanel").classList.add("hidden");
+    $("loginPanel").classList.remove("hidden");
+    $("headerUser").textContent="";
+  }
+});
+
+async function loadRecords() {
+  $("dataStatus").textContent="Loading records…";
+  try {
+    const q=query(collection(db,"visitors"),orderBy("inTime","desc"));
+    const snap=await getDocs(q);
+    records=snap.docs.map(d=>({id:d.id,...d.data()}));
+    updateStats();
+    render();
+    $("dataStatus").textContent="Connected to Firebase · "+records.length+" record(s) loaded.";
+  } catch(err) {
+    $("dataStatus").textContent="Could not load records: "+err.message+" (Check Firestore Rules and database.)";
+  }
+}
+function updateStats() {
+  const now=new Date();
+  const today=records.filter(r=>sameDay(asDate(r.inTime),now));
+  const monthStart=new Date(now.getFullYear(),now.getMonth(),1);
+  const nextMonth=new Date(now.getFullYear(),now.getMonth()+1,1);
+  const lastMonthStart=new Date(now.getFullYear(),now.getMonth()-1,1);
+  const thisMonth=records.filter(r=>{const d=asDate(r.inTime);return d&&d>=monthStart&&d<nextMonth;});
+  const lastMonth=records.filter(r=>{const d=asDate(r.inTime);return d&&d>=lastMonthStart&&d<monthStart;});
+  $("todayVisitors").textContent=today.length;
+  $("currentlyInside").textContent=records.filter(r=>!r.outTime).length;
+  $("checkedOutToday").textContent=records.filter(r=>sameDay(asDate(r.outTime),now)).length;
+  $("totalVisitors").textContent=records.length;
+  $("monthVisitors").textContent=thisMonth.length;
+  $("monthCheckedOut").textContent=thisMonth.filter(r=>r.outTime).length;
+  $("monthInside").textContent=thisMonth.filter(r=>!r.outTime).length;
+  $("lastMonthVisitors").textContent=lastMonth.length;
+}
+function render() {
+  const term=$("search").value.trim().toLowerCase();
+  const dateFilter=$("visitorDateFilter").value;
+  const shown=records.filter(r=>{
+    const text=[r.name,r.mobile,r.organization,r.meet,r.purpose,r.department].join(" ").toLowerCase();
+    const d=asDate(r.inTime);
+    const dateOk=!dateFilter || (d && d.toISOString().slice(0,10)===dateFilter);
+    return text.includes(term)&&dateOk;
+  });
+  $("rows").innerHTML=shown.map(r=>{
+    const photo=r.photo?`<img class="photo" src="${r.photo}" alt="Visitor">`:"";
+    const action=r.outTime?`<span class="small">Checked out</span>`:`<button class="secondary" data-checkout="${esc(r.id)}">Check Out</button>`;
+    return `<tr><td>${photo}<strong>${esc(r.name)}</strong><div class="small">${esc(r.organization||"")}</div><div class="small">${esc(r.visitorId||"")}</div></td><td>${esc(r.mobile)}</td><td>${esc(r.meet)}</td><td>${esc(r.purpose)}</td><td>${esc(dateText(r.inTime))}</td><td>${esc(dateText(r.outTime))}<div style="margin-top:5px">${action} <button class="secondary" data-pass="${esc(r.id)}">Pass</button></div></td></tr>`;
+  }).join("");
+  $("empty").style.display=shown.length?"none":"block";
+}
+$("search").addEventListener("input",render);
+$("visitorDateFilter").addEventListener("change",render);
+$("clearVisitorDate").addEventListener("click",()=>{$("visitorDateFilter").value="";render();});
+$("refreshBtn").addEventListener("click",loadRecords);
+
+$("visitorForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!auth.currentUser) { $("formStatus").textContent="Please sign in again."; return; }
+  $("saveVisitorBtn").disabled=true;
+  $("formStatus").textContent="Saving visitor…";
+  try {
+    const year=new Date().getFullYear();
+    const counterRef=doc(db,"counters","visitor-"+year);
+    let visitorId="";
+    const visitorData={
+      name:$("visitorName").value.trim(),
+      mobile:$("mobile").value.trim(),
+      organization:$("organization").value.trim(),
+      meet:$("meet").value.trim(),
+      department:$("department").value,
+      purpose:$("purpose").value,
+      remarks:$("remarks").value.trim(),
+      photo:visitorPhotoData,
+      inTime:serverTimestamp(),
+      outTime:null,
+      createdBy:auth.currentUser.uid
+    };
+    await runTransaction(db,async transaction=>{
+      const counterSnap=await transaction.get(counterRef);
+      const next=(counterSnap.exists()?(counterSnap.data().lastNumber||0):0)+1;
+      visitorId="VPLS-"+year+"-"+String(next).padStart(4,"0");
+      transaction.set(counterRef,{lastNumber:next,year});
+      const newRef=doc(collection(db,"visitors"));
+      transaction.set(newRef,{...visitorData,visitorId});
+    });
+    $("formStatus").textContent="Visitor saved successfully. ID: "+visitorId;
+    $("visitorForm").reset();
+    visitorPhotoData="";
+    $("photoPreview").classList.add("hidden");
+    await loadRecords();
+    const saved=records.find(r=>r.visitorId===visitorId);
+    if(saved) showPass(saved);
+  } catch(err) {
+    $("formStatus").textContent="Could not save visitor: "+err.message;
+  } finally {
+    $("saveVisitorBtn").disabled=false;
+  }
+});
+
+$("rows").addEventListener("click",async e=>{
+  const checkout=e.target.closest("[data-checkout]");
+  const pass=e.target.closest("[data-pass]");
+  if(checkout) {
+    if(!confirm("Check out this visitor?")) return;
+    try {
+      await updateDoc(doc(db,"visitors",checkout.dataset.checkout),{outTime:serverTimestamp(),checkedOutBy:auth.currentUser.uid});
+      await loadRecords();
+    } catch(err) { alert("Check-out failed: "+err.message); }
+  }
+  if(pass) {
+    const r=records.find(x=>x.id===pass.dataset.pass);
+    if(r) showPass(r);
+  }
+});
+function showPass(r) {
+  $("passDetails").innerHTML=
+    `<strong>Visitor ID:</strong> ${esc(r.visitorId||"—")}<br>`+
+    `<strong>Name:</strong> ${esc(r.name)}<br>`+
+    `<strong>Mobile:</strong> ${esc(r.mobile)}<br>`+
+    `<strong>Organization:</strong> ${esc(r.organization||"—")}<br>`+
+    `<strong>Meeting:</strong> ${esc(r.meet)}<br>`+
+    `<strong>Department:</strong> ${esc(r.department||"—")}<br>`+
+    `<strong>Purpose:</strong> ${esc(r.purpose)}<br>`+
+    `<strong>Check-in:</strong> ${esc(dateText(r.inTime))}<br>`+
+    `<strong>Status:</strong> ${r.outTime?"Checked Out":"Currently Inside"}`;
+  $("passQr").innerHTML="";
+  if(window.QRCode) new QRCode($("passQr"),{text:JSON.stringify({visitorId:r.visitorId,name:r.name,school:"VPLS"}),width:130,height:130});
+  $("passOverlay").classList.remove("hidden");
+}
+$("closePassBtn").addEventListener("click",()=>$("passOverlay").classList.add("hidden"));
+$("printPassBtn").addEventListener("click",()=>window.print());
+
+function csvDownload(rows,filename) {
+  const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download=filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+function exportRows(list) {
+  return list.map(r=>[r.visitorId,r.name,r.mobile,r.organization,r.meet,r.department,r.purpose,r.remarks,dateText(r.inTime),dateText(r.outTime)]);
+}
+const exportHead=["Visitor ID","Visitor Name","Mobile","Organization","Person to Meet","Department","Purpose","Remarks","In Time","Out Time"];
+$("csvBtn").addEventListener("click",()=>csvDownload([exportHead,...exportRows(records)],"VPLS_Visitor_Records.csv"));
+$("excelBtn").addEventListener("click",()=>{
+  if(!window.XLSX){alert("Excel library did not load. Please check internet.");return;}
+  const ws=XLSX.utils.aoa_to_sheet([exportHead,...exportRows(records)]);
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Visitors");
+  XLSX.writeFile(wb,"VPLS_Visitor_Records.xlsx");
+});
+$("pdfBtn").addEventListener("click",()=>{
+  if(!window.jspdf){alert("PDF library did not load. Please check internet.");return;}
+  const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:"landscape"});
+  pdf.setFontSize(15);pdf.text("VPLS Visitor Records",14,15);
+  pdf.setFontSize(8);
+  let y=24;const headers=["ID","Name","Mobile","Organization","Meet","Purpose","In Time","Out Time"];
+  pdf.text(headers.join(" | "),10,y);y+=7;
+  records.forEach(r=>{
+    const line=[r.visitorId,r.name,r.mobile,r.organization,r.meet,r.purpose,dateText(r.inTime),dateText(r.outTime)].map(x=>String(x||"").slice(0,22)).join(" | ");
+    const lines=pdf.splitTextToSize(line,275);
+    if(y+lines.length*4>190){pdf.addPage();y=15;}
+    pdf.text(lines,10,y);y+=lines.length*4+2;
+  });
+  pdf.save("VPLS_Visitor_Records.pdf");
+});
+
+function getReportRange() {
+  const now=new Date();const mode=$("reportPeriod").value;
+  let start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let end=new Date(now.getFullYear(),now.getMonth(),now.getDate(),23,59,59,999);
+  if(mode==="week"){const day=(now.getDay()+6)%7;start.setDate(now.getDate()-day);}
+  if(mode==="month") start=new Date(now.getFullYear(),now.getMonth(),1);
+  if(mode==="custom"){
+    if(!$("reportFrom").value||!$("reportTo").value) throw new Error("Please select both From and To dates.");
+    start=new Date($("reportFrom").value+"T00:00:00");
+    end=new Date($("reportTo").value+"T23:59:59.999");
+    if(start>end) throw new Error("From date must be before To date.");
+  }
+  return {start,end};
+}
+$("reportPeriod").addEventListener("change",()=>{
+  const custom=$("reportPeriod").value==="custom";
+  $("reportFrom").classList.toggle("hidden",!custom);
+  $("reportTo").classList.toggle("hidden",!custom);
+});
+$("reportFrom").classList.add("hidden");$("reportTo").classList.add("hidden");
+function generateReport() {
+  try {
+    const {start,end}=getReportRange();
+    reportRecords=records.filter(r=>{const d=asDate(r.inTime);return d&&d>=start&&d<=end;});
+    $("reportTotal").textContent=reportRecords.length;
+    $("reportOut").textContent=reportRecords.filter(r=>r.outTime).length;
+    $("reportInside").textContent=reportRecords.filter(r=>!r.outTime).length;
+    $("reportHosts").textContent=new Set(reportRecords.map(r=>(r.meet||"").trim().toLowerCase()).filter(Boolean)).size;
+    $("reportRows").innerHTML=reportRecords.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.mobile)}</td><td>${esc(r.organization||"")}</td><td>${esc(r.meet)}</td><td>${esc(r.purpose)}</td><td>${esc(dateText(r.inTime))}</td><td>${esc(dateText(r.outTime))}</td></tr>`).join("");
+    $("reportEmpty").style.display=reportRecords.length?"none":"block";
+    $("reportStatus").textContent=`Report generated: ${start.toLocaleDateString()} to ${end.toLocaleDateString()}.`;
+  } catch(err) { $("reportStatus").textContent=err.message; }
+}
+$("runReportBtn").addEventListener("click",generateReport);
+$("reportCsvBtn").addEventListener("click",()=>{
+  if(!reportRecords.length){$("reportStatus").textContent="Generate a report with records before exporting.";return;}
+  csvDownload([exportHead,...exportRows(reportRecords)],"VPLS_Visitor_Report.csv");
+});
+</script>
+</body>
+</html>
