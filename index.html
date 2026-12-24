@@ -105,7 +105,7 @@ let visitorPhotoData="";
 const $=id=>document.getElementById(id);
 const dateText=d=>d?new Date(d).toLocaleString():"—";
 const isoToday=()=>new Date().toDateString();
-$("today").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
+if($("today")) $("today").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
 $("visitorPhoto").addEventListener("change",function(){
   const file=this.files && this.files[0];
   if(!file){visitorPhotoData="";$("photoPreview").style.display="none";return;}
@@ -113,7 +113,10 @@ $("visitorPhoto").addEventListener("change",function(){
   const reader=new FileReader();
   reader.onload=()=>{const img=new Image();img.onload=()=>{const max=640,scale=Math.min(max/img.width,max/img.height,1),canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);visitorPhotoData=canvas.toDataURL("image/jpeg",0.55);if(visitorPhotoData.length>650000){alert("Photo is too large. Please take a smaller photo.");visitorPhotoData="";$("visitorPhoto").value="";$("photoPreview").style.display="none";return;}$("photoPreview").src=visitorPhotoData;$("photoPreview").style.display="block";};img.onerror=()=>alert("Could not read this image.");img.src=reader.result;};reader.readAsDataURL(file);
 });
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginStatus").textContent="Signing in…";try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("password").value="";$("loginStatus").textContent=""}catch(err){$("loginStatus").textContent="Login failed: "+friendly(err)}});
+$("loginForm").addEventListener("submit",async e=>{alert("Login button event is working");e.preventDefault();$("loginStatus").textContent="Signing in…";try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("password").value="";$("loginStatus").textContent=""}}catch(err){
+alert("Firebase Error: "+err.code+" - "+err.message);
+$("loginStatus").textContent="Login failed: "+friendly(err);
+    }
 $("logoutBtn").onclick=()=>signOut(auth);
 onAuthStateChanged(auth,async user=>{if(user){$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("headerUser").textContent=user.email||"Admin";await loadRecords()}else{$("appPanel").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("headerUser").textContent=""}});
 function friendly(e){if(e.code==="auth/invalid-credential")return"Email or password is incorrect.";if(e.code==="auth/too-many-requests")return"Too many attempts. Try again later.";return e.message||"Please try again."}
