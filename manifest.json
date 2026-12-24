@@ -1,0 +1,18 @@
+{
+  "background_color": "#1f4e79",
+  "dir": "auto",
+  "display": "standalone",
+  "name": "VPLS Visitor Management",
+  "orientation": "any",
+  "scope": "/vpls-visitor-management/",
+  "short_name": "VPLS Visitor",
+  "start_url": "https://urunijha3-eng.github.io/vpls-visitor-management/",
+  "theme_color": "#ffffff",
+  "description": "Visitor Management System - Vardhman Podar Learn School Seoni",
+  "id": "com.vpls.visitormanagement",
+  "lang": "en",
+  "categories": [
+    "business",
+    "productivity"
+  ]
+}
