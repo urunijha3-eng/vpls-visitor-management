@@ -43,6 +43,27 @@ main{max-width:1180px;margin:23px auto;padding:0 15px}.hidden{display:none!impor
     <div id="totalVisitors" class="metric">0</div>
   </div>
 </section>
+  <section class="cards" style="margin-bottom:15px">
+  <div class="card">
+    <div class="muted">This Month Visitors</div>
+    <div id="monthVisitors" class="metric">0</div>
+  </div>
+
+  <div class="card">
+    <div class="muted">This Month Check-outs</div>
+    <div id="monthCheckedOut" class="metric">0</div>
+  </div>
+
+  <div class="card">
+    <div class="muted">Currently Inside (This Month)</div>
+    <div id="monthInside" class="metric">0</div>
+  </div>
+
+  <div class="card">
+    <div class="muted">Last Month Visitors</div>
+    <div id="lastMonthVisitors" class="metric">0</div>
+  </div>
+  </section>
   <div class="layout">
 <section class="panel">
 <h3>New Visitor Registration</h3>
@@ -115,6 +136,26 @@ async function loadRecords(){
     $("todayVisitors").textContent=todayCount;
     $("currentlyInside").textContent=insideCount;
     $("totalVisitors").textContent=records.length;
+
+    // MONTHLY STATISTICS
+    const monthStart=new Date(today.getFullYear(),today.getMonth(),1);
+    const nextMonth=new Date(today.getFullYear(),today.getMonth()+1,1);
+    const lastMonthStart=new Date(today.getFullYear(),today.getMonth()-1,1);
+
+    const thisMonth=records.filter(r=>{
+      const d=r.inTime?.toDate?r.inTime.toDate():new Date(r.inTime);
+      return d>=monthStart && d<nextMonth;
+    });
+
+    const lastMonth=records.filter(r=>{
+      const d=r.inTime?.toDate?r.inTime.toDate():new Date(r.inTime);
+      return d>=lastMonthStart && d<monthStart;
+    });
+
+    $("monthVisitors").textContent=thisMonth.length;
+    $("monthCheckedOut").textContent=thisMonth.filter(r=>r.outTime).length;
+    $("monthInside").textContent=thisMonth.filter(r=>!r.outTime).length;
+    $("lastMonthVisitors").textContent=lastMonth.length;
 
     render();
 
