@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VPLS Visitor Exit</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#f2f5fa;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+  padding:20px;
+}
+.card{
+  background:white;
+  width:100%;
+  max-width:420px;
+  padding:28px;
+  border-radius:16px;
+  box-shadow:0 5px 25px #0002;
+}
+h2{text-align:center;color:#173b70}
+p{text-align:center;color:#666}
+label{display:block;margin-top:18px;font-weight:bold}
+input{
+  width:100%;
+  padding:13px;
+  margin-top:7px;
+  border:1px solid #ccc;
+  border-radius:8px;
+  font-size:16px;
+}
+button{
+  width:100%;
+  margin-top:24px;
+  padding:14px;
+  border:0;
+  border-radius:8px;
+  background:#173b70;
+  color:white;
+  font-size:17px;
+  font-weight:bold;
+}
+button:disabled{opacity:.6}
+#message{margin-top:18px;text-align:center;font-weight:bold}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+  <h2>VPLS Visitor Exit</h2>
+  <p>Visitor Check-Out Request</p>
+
+  <form id="exitForm">
+    <label>Visitor ID</label>
+    <input
+      type="text"
+      id="visitorId"
+      placeholder="VPLS-2026-0001"
+      required
+    >
+
+    <label>Registered Mobile Number</label>
+    <input
+      type="tel"
+      id="mobile"
+      placeholder="Enter 10 digit mobile number"
+      maxlength="10"
+      pattern="[0-9]{10}"
+      required
+    >
+
+    <button type="submit" id="submitBtn">
+      Submit Exit Request
+    </button>
+  </form>
+
+  <div id="message"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import { getAuth, signInAnonymously } from
+"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import { getFirestore, collection, addDoc, serverTimestamp }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDg4EvZskTyFDMe1oMQWOvBSTYH3e-T_t8",
+  authDomain: "vpls-visitor-management.firebaseapp.com",
+  projectId: "vpls-visitor-management",
+  storageBucket: "vpls-visitor-management.firebasestorage.app",
+  messagingSenderId: "903287064621",
+  appId: "1:903287064621:web:5d85ffad9755f75737d0a4",
+  measurementId: "G-37FZXSR6K9"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const form = document.getElementById("exitForm");
+const message = document.getElementById("message");
+const button = document.getElementById("submitBtn");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const visitorId = document.getElementById("visitorId")
+    .value.trim().toUpperCase();
+
+  const mobile = document.getElementById("mobile")
+    .value.trim();
+
+  if (!/^VPLS-[0-9]{4}-[0-9]{4}$/.test(visitorId)) {
+    message.textContent = "Please enter a valid Visitor ID.";
+    return;
+  }
+
+  if (!/^[0-9]{10}$/.test(mobile)) {
+    message.textContent = "Please enter a valid 10 digit mobile number.";
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Submitting...";
+  message.textContent = "";
+
+  try {
+    const userCredential = await signInAnonymously(auth);
+
+    await addDoc(collection(db, "exitRequests"), {
+      visitorId: visitorId,
+      mobile: mobile,
+      submittedAt: serverTimestamp(),
+      createdBy: userCredential.user.uid,
+      source: "visitor-self-exit",
+      status: "pending"
+    });
+
+    message.style.color = "green";
+    message.textContent =
+      "Exit request submitted. Please wait for confirmation.";
+
+    form.reset();
+
+  } catch (error) {
+    console.error(error);
+    message.style.color = "red";
+    message.textContent =
+      "Request failed. Please contact reception.";
+  }
+
+  button.disabled = false;
+  button.textContent = "Submit Exit Request";
+});
+</script>
+
+</body>
+</html>
